@@ -21,6 +21,7 @@ function upload(string $key,string $watermark=''): array {
   $info=@getimagesize($tmp);if(!$info||$info[0]*$info[1]>24000000||!in_array($info[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true))throw new RuntimeException('JPG, PNG veya WebP kullanın.');
   $im=match($info[2]){IMAGETYPE_JPEG=>imagecreatefromjpeg($tmp),IMAGETYPE_PNG=>imagecreatefrompng($tmp),IMAGETYPE_WEBP=>imagecreatefromwebp($tmp)};if(!$im)throw new RuntimeException('Görsel okunamadı.');
   $ratio=min(1,1800/max(imagesx($im),imagesy($im)));if($ratio<1){$new=imagescale($im,max(1,(int)(imagesx($im)*$ratio)));imagedestroy($im);$im=$new;}
+  imagealphablending($im,false);imagesavealpha($im,true);imagealphablending($im,true);
   if($watermark!==''){$w=imagesx($im);$ht=imagesy($im);$label=substr(preg_replace('/[^ -~]/','',$watermark),0,50);$x=max(0,$w-strlen($label)*9-16);imagefilledrectangle($im,$x,max(0,$ht-28),$w,$ht,imagecolorallocatealpha($im,0,0,0,45));imagestring($im,5,$x+5,max(0,$ht-23),$label,imagecolorallocate($im,255,255,255));}
   if(!is_dir(__DIR__.'/uploads'))mkdir(__DIR__.'/uploads',0755,true);
   $path='uploads/'.bin2hex(random_bytes(16)).'.png';if(!imagepng($im,__DIR__.'/'.$path,5))throw new RuntimeException('Fotoğraf kaydedilemedi.');imagedestroy($im);$out[]=$path;
@@ -37,5 +38,10 @@ function channels(array $b): array {
  }return $out;
 }
 function save_business(array $b): void {global $db;$db->prepare('INSERT INTO settings(id,data) VALUES(1,?) ON DUPLICATE KEY UPDATE data=VALUES(data)')->execute([json_encode($b,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);}
-function channel_text($v,int $max): string {return mb_substr(trim((string)$v),0,$max,'UTF-8');}
+function channel_text($v,int $max): string {$v=trim((string)$v);return function_exists('mb_substr')?mb_substr($v,0,$max,'UTF-8'):implode('',array_slice(preg_split('//u',$v,-1,PREG_SPLIT_NO_EMPTY)?:[],0,$max));}
 function channel_color($v): string {return preg_match('/^#[0-9a-fA-F]{6}$/D',(string)$v)?(string)$v:'#19242c';}
+
+function banner_settings(array $b): array {
+ return array_replace(['enabled'=>true,'eyebrow'=>$b['ad'].' · GAYRİMENKUL DANIŞMANLIĞI','heading'=>$b['slogan']??'Gayrimenkulde güvenilir çözüm ortağınız.','description'=>'Alım, satım ve kiralama ihtiyaçlarınız için doğru adımı birlikte atalım.','image'=>$b['banner']??'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=1500&q=85','mobile'=>'','align'=>'left','color'=>'#ffffff','shade'=>60,'height'=>340,'mobile_height'=>320,'position'=>'center','buttons'=>[['label'=>'Almak İstiyorum','action'=>'buyLead','url'=>'','message'=>'','enabled'=>true],['label'=>'Satmak İstiyorum','action'=>'sellLead','url'=>'','message'=>'','enabled'=>true]]],is_array($b['hero_settings']??null)?$b['hero_settings']:[]);
+}
+function hero_image($v): string {return preg_match('~^uploads/[a-f0-9]{32}\\.png$~D',(string)$v)?(string)$v:url($v);}
