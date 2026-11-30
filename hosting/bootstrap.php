@@ -1,0 +1,29 @@
+<?php
+declare(strict_types=1);
+function h($v): string {return htmlspecialchars((string)$v, ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
+if(!is_file(__DIR__.'/config.php')) {http_response_code(503);exit('Önce config.example.php dosyasını config.php olarak kopyalayıp veritabanı bilgilerini girin.');}
+$c=require __DIR__.'/config.php';
+try {$db=new PDO('mysql:host='.$c['host'].';dbname='.$c['database'].';charset=utf8mb4',$c['user'],$c['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);}
+catch(Throwable $e){http_response_code(503);exit('Veritabanı bağlantısı kurulamadı. Hosting ayarlarını kontrol edin.');}
+function defaults(): array {return ['ad'=>'Emlak Galeri','logo'=>'','renk'=>'#e97935','hakkimizda'=>'Gayrimenkul danışmanlığı hizmetleri.','telefon'=>'','whatsapp'=>'','adres'=>'','harita'=>'','googleYorum'=>'','platformlar'=>['sahibinden'=>'','hepsiemlak'=>'','emlakjet'=>''],'baglantilar'=>[]];}
+function business(): array {global $db;$r=$db->query('SELECT data FROM settings WHERE id=1')->fetchColumn();return array_replace(defaults(),json_decode((string)$r,true)?:[]);}
+function listings(bool $public=false): array {global $db;$rows=$db->query('SELECT * FROM listings '.($public?'WHERE active=1 ':'').'ORDER BY featured DESC,id DESC')->fetchAll();return array_map(function($r){return array_merge(json_decode($r['data'],true)?:[],['id'=>(int)$r['id'],'active'=>(int)$r['active'],'featured'=>(int)$r['featured']]);},$rows);}
+function url($v): string {$v=trim((string)$v);return filter_var($v,FILTER_VALIDATE_URL)&&in_array(parse_url($v,PHP_URL_SCHEME),['http','https'],true)?$v:'';}
+function field($key): string {return trim((string)($_POST[$key]??''));}
+function csrf(): string {return $_SESSION['csrf']??=bin2hex(random_bytes(32));}
+function check_csrf(): void {if(!hash_equals(csrf(),(string)($_POST['csrf']??''))){http_response_code(403);exit('Geçersiz istek.');}}
+function upload(string $key,string $watermark=''): array {
+ if(!isset($_FILES[$key]))return [];
+ $f=$_FILES[$key];$out=[];$count=count((array)$f['name']);if($count>12)throw new RuntimeException('En fazla 12 fotoğraf yükleyin.');
+ for($i=0;$i<$count;$i++){
+  $err=((array)$f['error'])[$i];if($err===UPLOAD_ERR_NO_FILE)continue;
+  $tmp=((array)$f['tmp_name'])[$i];if($err!==UPLOAD_ERR_OK||!is_uploaded_file($tmp)||filesize($tmp)>10000000)throw new RuntimeException('Fotoğraf yükleme hatası (en fazla 10 MB).');
+  $info=@getimagesize($tmp);if(!$info||$info[0]*$info[1]>24000000||!in_array($info[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true))throw new RuntimeException('JPG, PNG veya WebP kullanın.');
+  $im=match($info[2]){IMAGETYPE_JPEG=>imagecreatefromjpeg($tmp),IMAGETYPE_PNG=>imagecreatefrompng($tmp),IMAGETYPE_WEBP=>imagecreatefromwebp($tmp)};if(!$im)throw new RuntimeException('Görsel okunamadı.');
+  $ratio=min(1,1800/max(imagesx($im),imagesy($im)));if($ratio<1){$new=imagescale($im,max(1,(int)(imagesx($im)*$ratio)));imagedestroy($im);$im=$new;}
+  if($watermark!==''){$w=imagesx($im);$ht=imagesy($im);$label=substr(preg_replace('/[^ -~]/','',$watermark),0,50);$x=max(0,$w-strlen($label)*9-16);imagefilledrectangle($im,$x,max(0,$ht-28),$w,$ht,imagecolorallocatealpha($im,0,0,0,45));imagestring($im,5,$x+5,max(0,$ht-23),$label,imagecolorallocate($im,255,255,255));}
+  if(!is_dir(__DIR__.'/uploads'))mkdir(__DIR__.'/uploads',0755,true);
+  $path='uploads/'.bin2hex(random_bytes(16)).'.png';if(!imagepng($im,__DIR__.'/'.$path,5))throw new RuntimeException('Fotoğraf kaydedilemedi.');imagedestroy($im);$out[]=$path;
+ }
+ return $out;
+}
