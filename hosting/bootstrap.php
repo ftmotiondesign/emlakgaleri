@@ -27,3 +27,15 @@ function upload(string $key,string $watermark=''): array {
  }
  return $out;
 }
+
+// Dinamik platform kayıtları. Eski üç platformun bağlantıları ilk kullanımda korunur.
+function channels(array $b): array {
+ if(isset($b['channels']) && is_array($b['channels'])) return $b['channels'];
+ $out=[];foreach(['sahibinden'=>['sahibinden.com','#c09b00'],'hepsiemlak'=>['hepsiemlak','#e96b24'],'emlakjet'=>['emlakjet','#df285e']] as $key=>$info){
+ $link=url($b['platformlar'][$key]??'');
+ $out[]=['id'=>$key,'name'=>$info[0],'url'=>$link,'logo'=>'','color'=>$info[1],'button'=>'İlanlarımızı Görüntüle','description'=>'','active'=>$link!==''?1:0,'order'=>count($out)+1];
+ }return $out;
+}
+function save_business(array $b): void {global $db;$db->prepare('INSERT INTO settings(id,data) VALUES(1,?) ON DUPLICATE KEY UPDATE data=VALUES(data)')->execute([json_encode($b,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);}
+function channel_text($v,int $max): string {return mb_substr(trim((string)$v),0,$max,'UTF-8');}
+function channel_color($v): string {return preg_match('/^#[0-9a-fA-F]{6}$/D',(string)$v)?(string)$v:'#19242c';}
