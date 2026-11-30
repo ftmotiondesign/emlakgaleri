@@ -1,0 +1,2 @@
+# Oto Galeri
+PHP 8.1+, PDO MySQL, GD, HTTPS. hosting klasörünün içeriğini ayrı müşterinin web köküne yükleyin. schema.sql ile boş veritabanına tabloları kurun. config.example.php dosyasını config.php olarak kopyalayarak müşteri veritabanı bilgileri ve benzersiz rastgele kurulum anahtarı girin. /admin.php üzerinden ilk yönetici hesabını oluşturun. Sonra kurulum anahtarını kaldırın. config.php dosyasını GitHub'a yüklemeyin. Emlak sitesinin veritabanını kullanmayın. Demo HTML yönetim panelini çalıştırmaz. Canlıya almadan önce form ve PHP testleri yapın.
